@@ -1,1 +1,1 @@
-[Cloud Drive Sync](https://github.com/ciberkids/cloud-drive-sync) | [Report an Issue](https://github.com/ciberkids/cloud-drive-sync/issues)
+[Cloud Drive Sync](https://github.com/ciberkids/cloud-drive-sync) | [Report an Issue](https://github.com/ciberkids/cloud-drive-sync/issues) | [Releases](https://github.com/ciberkids/cloud-drive-sync/releases)

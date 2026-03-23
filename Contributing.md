@@ -3,7 +3,7 @@
 ## Dev Setup
 
 ```bash
-git clone https://github.com/ciberkids/cloud-drive-sync.git
+git clone https://github.com/cloud-drive-sync/cloud-drive-sync.git
 cd cloud-drive-sync
 ./dev.sh          # Sets up both daemon and UI, starts in demo mode
 ```
@@ -63,6 +63,8 @@ Tests use `pytest-asyncio` with `asyncio_mode = "auto"` (async test functions ar
 
 #### Bug and Feature Regression Tests
 
+The following test files cover specific bugs and features with targeted regression tests:
+
 | Test File | Covers |
 |---|---|
 | `test_bug_activity_filters.py` | Activity log filtering by pair and event_type normalization |
@@ -111,20 +113,127 @@ Before submitting a PR:
 3. New features include tests
 4. Documentation is updated if the public API changes
 
+## Architecture Overview
+
+```
+cloud-drive-sync/
+├── daemon/                  # Python sync daemon
+│   ├── src/cloud_drive_sync/
+│   │   ├── sync/            # Sync engine, planner, executor, conflicts
+│   │   ├── drive/           # Google Drive API client
+│   │   ├── local/           # Filesystem watcher, scanner, hasher
+│   │   ├── ipc/             # JSON-RPC server + handlers
+│   │   ├── db/              # SQLite database + models
+│   │   ├── auth/            # OAuth2 credential management
+│   │   ├── util/            # Logging, paths, retry
+│   │   ├── config.py        # TOML config loader
+│   │   ├── daemon.py        # Main daemon class
+│   │   └── cli.py           # Click CLI entry point
+│   └── tests/
+├── ui/                      # Tauri + React desktop UI
+│   ├── src/
+│   │   ├── components/      # React page components
+│   │   └── lib/             # IPC client, types, hooks
+│   └── src-tauri/src/       # Rust backend (bridge, commands, tray)
+├── docs/                    # Documentation
+└── installer/               # systemd service file
+```
+
+For full architectural details, see [docs/ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## How to Add a New IPC Method
 
-1. **Define the method name** in `daemon/src/cloud_drive_sync/ipc/protocol.py`
-2. **Add the handler** in `daemon/src/cloud_drive_sync/ipc/handlers.py`
-3. **Add the Tauri command** in `ui/src-tauri/src/commands.rs` and register in `main.rs`
-4. **Add the TypeScript client** in `ui/src/lib/ipc.ts`
-5. **Add types** in `ui/src/lib/types.ts` if needed
-6. **Write tests** in `daemon/tests/` for the handler
-7. **Document the method** in the [[API Reference|API-Reference]]
+1. **Define the method name** in `daemon/src/cloud_drive_sync/ipc/protocol.py`:
+
+   ```python
+   METHOD_MY_METHOD = "my_method"
+   ```
+
+   Add it to the `ALL_METHODS` list.
+
+2. **Add the handler** in `daemon/src/cloud_drive_sync/ipc/handlers.py`:
+
+   Register it in the `self._handlers` dict in `RequestHandler.__init__`:
+   ```python
+   self._handlers["my_method"] = self._my_method
+   ```
+
+   Implement the handler:
+   ```python
+   async def _my_method(self, params: dict) -> dict:
+       value = params.get("value")
+       if value is None:
+           raise TypeError("value is required")
+       result = await self._engine.do_something(value)
+       return {"status": "ok", "data": result}
+   ```
+
+3. **Add the Tauri command** in `ui/src-tauri/src/commands.rs`:
+
+   ```rust
+   #[tauri::command]
+   pub async fn my_method(
+       state: tauri::State<'_, BridgeState>,
+       value: String,
+   ) -> Result<serde_json::Value, String> {
+       let mut bridge = state.0.lock().await;
+       bridge.call("my_method", json!({"value": value}))
+           .await
+           .map_err(|e| e.to_string())
+   }
+   ```
+
+   Register it in `main.rs`:
+   ```rust
+   commands::my_method,
+   ```
+
+4. **Add the TypeScript client** in `ui/src/lib/ipc.ts`:
+
+   ```typescript
+   export async function myMethod(value: string): Promise<MyResult> {
+     return invoke<MyResult>("my_method", { value });
+   }
+   ```
+
+5. **Add types** in `ui/src/lib/types.ts` if needed.
+
+6. **Write tests** in `daemon/tests/` for the handler.
+
+7. **Document the method** in `docs/API.md` with params, response, and JSON examples.
 
 ## How to Add a New UI Page
 
-1. **Create the component** in `ui/src/components/MyPage.tsx`
-2. **Add the route** in `ui/src/App.tsx`
-3. **Add navigation** in the `NavBar` component in `ui/src/App.tsx`
-4. **Add hooks** in `ui/src/lib/hooks.ts` if the page needs daemon data
-5. **Add styles** in the appropriate CSS file
+1. **Create the component** in `ui/src/components/MyPage.tsx`:
+
+   ```tsx
+   export function MyPage() {
+     return (
+       <div className="my-page">
+         <h2>My Page</h2>
+         {/* content */}
+       </div>
+     );
+   }
+   ```
+
+2. **Add the route** in `ui/src/App.tsx`:
+
+   ```tsx
+   import { MyPage } from "./components/MyPage";
+
+   // Inside <Routes>:
+   <Route path="/my-page" element={<MyPage />} />
+   ```
+
+3. **Add navigation** in the `NavBar` component in `ui/src/App.tsx`:
+
+   ```tsx
+   <li>
+     <NavLink to="/my-page">My Page</NavLink>
+   </li>
+   ```
+
+4. **Add hooks** in `ui/src/lib/hooks.ts` if the page needs to fetch daemon data.
+
+5. **Add styles** in the appropriate CSS file.

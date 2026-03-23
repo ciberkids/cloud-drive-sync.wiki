@@ -85,6 +85,14 @@ List all configured sync folder pairs.
       "enabled": true,
       "sync_mode": "two_way",
       "ignore_hidden": true
+    },
+    {
+      "id": "1",
+      "local_path": "/home/user/Pictures",
+      "remote_folder_id": "0A3xFolderIdHere",
+      "enabled": true,
+      "sync_mode": "upload_only",
+      "ignore_hidden": true
     }
   ]
 }
@@ -104,9 +112,48 @@ Add a new sync folder pair.
 | `remote_folder_id` | string | no | Drive folder ID (default: `"root"`) |
 | `ignore_hidden` | boolean | no | Whether to ignore hidden files/dotfiles (default: `true`) |
 
-**Response**: The newly created sync pair object.
+**Response**: The newly created sync pair object:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Pair identifier (index as string) |
+| `local_path` | string | Local directory path |
+| `remote_folder_id` | string | Google Drive folder ID |
+| `enabled` | boolean | Always `true` for new pairs |
+| `sync_mode` | string | Always `"two_way"` for new pairs |
+| `ignore_hidden` | boolean | Whether hidden files are excluded |
 
 **Errors**: Returns `-32602` (Invalid params) if the pair already exists (duplicate local path + remote folder ID).
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "add_sync_pair",
+  "params": {
+    "local_path": "/home/user/Projects",
+    "remote_folder_id": "root",
+    "ignore_hidden": true
+  },
+  "id": 3
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "id": "2",
+    "local_path": "/home/user/Projects",
+    "remote_folder_id": "root",
+    "enabled": true,
+    "sync_mode": "two_way",
+    "ignore_hidden": true
+  }
+}
+```
 
 ---
 
@@ -127,6 +174,28 @@ Remove a sync folder pair by index.
 | `status` | string | `"removed"` |
 | `local_path` | string | Path of the removed pair |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "remove_sync_pair",
+  "params": {"index": 1},
+  "id": 4
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+    "status": "removed",
+    "local_path": "/home/user/Pictures"
+  }
+}
+```
+
 ---
 
 ### `set_conflict_strategy`
@@ -145,6 +214,28 @@ Change the global conflict resolution strategy.
 |---|---|---|
 | `status` | string | `"ok"` |
 | `strategy` | string | The strategy that was set |
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "set_conflict_strategy",
+  "params": {"strategy": "newest_wins"},
+  "id": 5
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "result": {
+    "status": "ok",
+    "strategy": "newest_wins"
+  }
+}
+```
 
 ---
 
@@ -165,6 +256,25 @@ Resolve a specific conflict by ID.
 |---|---|---|
 | `status` | string | `"ok"` |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "resolve_conflict",
+  "params": {"conflict_id": 7, "resolution": "keep_local"},
+  "id": 6
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "result": {"status": "ok"}
+}
+```
+
 ---
 
 ### `force_sync`
@@ -182,6 +292,25 @@ Trigger an immediate full sync for a specific pair.
 | Field | Type | Description |
 |---|---|---|
 | `status` | string | `"ok"` if pair found, `"not_found"` otherwise |
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "force_sync",
+  "params": {"pair_id": "pair_0"},
+  "id": 7
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {"status": "ok"}
+}
+```
 
 ---
 
@@ -201,6 +330,25 @@ Pause syncing for a specific pair. Changes are still detected but not processed.
 |---|---|---|
 | `status` | string | `"paused"` if pair found, `"not_found"` otherwise |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "pause_sync",
+  "params": {"pair_id": "pair_0"},
+  "id": 8
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "result": {"status": "paused"}
+}
+```
+
 ---
 
 ### `resume_sync`
@@ -218,6 +366,25 @@ Resume syncing for a paused pair.
 | Field | Type | Description |
 |---|---|---|
 | `status` | string | `"resumed"` if pair found, `"not_found"` otherwise |
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "resume_sync",
+  "params": {"pair_id": "pair_0"},
+  "id": 9
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "result": {"status": "resumed"}
+}
+```
 
 ---
 
@@ -238,7 +405,7 @@ Retrieve recent sync activity entries.
 |---|---|---|
 | `id` | integer | Log entry ID |
 | `timestamp` | string | ISO 8601 timestamp |
-| `event_type` | string | Normalized event type for UI filtering |
+| `event_type` | string | Normalized event type for UI filtering (see below) |
 | `path` | string | Relative file path |
 | `pair_id` | string | Sync pair identifier |
 | `status` | string | Result status |
@@ -249,7 +416,45 @@ The `event_type` field is normalized for consistent UI filtering:
 - If the action starts with `"delete"`, `event_type` is `"delete"`
 - Otherwise `event_type` matches the original action (e.g. `"upload"`, `"download"`, `"auth"`)
 
-When no `pair_id` filter is specified, entries from removed sync pairs are automatically excluded.
+When no `pair_id` filter is specified, entries from removed sync pairs are automatically excluded (only entries for currently configured pairs and `_system` events are returned).
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "get_activity_log",
+  "params": {"limit": 10},
+  "id": 10
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "result": [
+    {
+      "id": 42,
+      "timestamp": "2025-01-15T14:32:00+00:00",
+      "event_type": "upload",
+      "path": "notes.md",
+      "pair_id": "pair_0",
+      "status": "success",
+      "details": "Uploaded 2.4 KB"
+    },
+    {
+      "id": 41,
+      "timestamp": "2025-01-15T14:31:00+00:00",
+      "event_type": "download",
+      "path": "budget.xlsx",
+      "pair_id": "pair_0",
+      "status": "success",
+      "details": "Downloaded 156 KB"
+    }
+  ]
+}
+```
 
 ---
 
@@ -274,6 +479,34 @@ Get all unresolved conflicts.
 | `remote_md5` | string | Remote file MD5 hash |
 | `detected_at` | string | ISO 8601 timestamp |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "get_conflicts",
+  "params": {},
+  "id": 11
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "result": [
+    {
+      "id": 7,
+      "path": "report.docx",
+      "pair_id": "pair_0",
+      "local_md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "remote_md5": "e99a18c428cb38d5f260853678922e03",
+      "detected_at": "2025-01-15T14:28:00+00:00"
+    }
+  ]
+}
+```
+
 ---
 
 ### `start_auth`
@@ -289,7 +522,21 @@ Initiate the OAuth2 authorization flow. Opens a browser for the user to authoriz
 | `status` | string | `"ok"` if auth succeeded, `"error"` on failure, `"no_auth_callback"` if no callback is set |
 | `message` | string\|undefined | Error message (only present when `status` is `"error"`) |
 
-Auth events are logged to the activity log with `action: "auth"` and `pair_id: "_system"`.
+Auth events (success and failure) are logged to the activity log with `action: "auth"` and `pair_id: "_system"`.
+
+**Example**:
+
+```json
+// Request
+{"jsonrpc": "2.0", "method": "start_auth", "id": 12}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 12,
+  "result": {"status": "ok"}
+}
+```
 
 ---
 
@@ -304,6 +551,20 @@ Clear stored OAuth credentials and sign out.
 | Field | Type | Description |
 |---|---|---|
 | `status` | string | `"logged_out"` |
+
+**Example**:
+
+```json
+// Request
+{"jsonrpc": "2.0", "method": "logout", "id": 13}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 13,
+  "result": {"status": "logged_out"}
+}
+```
 
 ---
 
@@ -325,6 +586,31 @@ List folders in a given parent folder on Google Drive. Used by the UI for the re
 | `parent_id` | string | The parent folder ID that was queried |
 | `error` | string\|null | Error message if the request failed |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "list_remote_folders",
+  "params": {"parent_id": "root"},
+  "id": 14
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 14,
+  "result": {
+    "folders": [
+      {"id": "0A3xFolderIdHere", "name": "Documents"},
+      {"id": "0B4yAnotherFolder", "name": "Projects"}
+    ],
+    "parent_id": "root"
+  }
+}
+```
+
 ---
 
 ### `set_sync_mode`
@@ -345,11 +631,30 @@ Change the sync direction for a specific pair.
 | `status` | string | `"ok"` |
 | `sync_mode` | string | The mode that was set |
 
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "set_sync_mode",
+  "params": {"pair_id": "0", "sync_mode": "upload_only"},
+  "id": 15
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 15,
+  "result": {"status": "ok", "sync_mode": "upload_only"}
+}
+```
+
 ---
 
 ### `set_ignore_hidden`
 
-Toggle the hidden file filtering setting for a sync pair.
+Toggle the hidden file filtering setting for a sync pair. When enabled, files and directories starting with a dot (e.g. `.git`, `.env`) are excluded from sync.
 
 **Params**:
 
@@ -364,6 +669,25 @@ Toggle the hidden file filtering setting for a sync pair.
 |---|---|---|
 | `status` | string | `"ok"` |
 | `ignore_hidden` | boolean | The value that was set |
+
+**Example**:
+
+```json
+// Request
+{
+  "jsonrpc": "2.0",
+  "method": "set_ignore_hidden",
+  "params": {"pair_id": "0", "ignore_hidden": false},
+  "id": 16
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "id": 16,
+  "result": {"status": "ok", "ignore_hidden": false}
+}
+```
 
 ---
 
@@ -382,6 +706,19 @@ Sent during file transfers to report progress.
 | `progress` | integer | Bytes transferred so far |
 | `total` | integer | Total bytes |
 
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "sync_progress",
+  "params": {
+    "pair_id": "pair_0",
+    "path": "video.mp4",
+    "progress": 5242880,
+    "total": 10485760
+  }
+}
+```
+
 ### `sync_complete`
 
 Sent when a sync cycle finishes.
@@ -392,6 +729,19 @@ Sent when a sync cycle finishes.
 | `uploaded` | integer | Number of files uploaded |
 | `downloaded` | integer | Number of files downloaded |
 | `errors` | integer | Number of errors |
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "sync_complete",
+  "params": {
+    "pair_id": "pair_0",
+    "uploaded": 3,
+    "downloaded": 1,
+    "errors": 0
+  }
+}
+```
 
 ### `conflict_detected`
 
@@ -404,6 +754,19 @@ Sent when a new conflict is detected (used with `ask_user` strategy).
 | `local_md5` | string | Local file MD5 |
 | `remote_md5` | string | Remote file MD5 |
 
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "conflict_detected",
+  "params": {
+    "id": 7,
+    "path": "report.docx",
+    "local_md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "remote_md5": "e99a18c428cb38d5f260853678922e03"
+  }
+}
+```
+
 ### `status_changed`
 
 Sent when a sync pair's status changes.
@@ -413,6 +776,17 @@ Sent when a sync pair's status changes.
 | `pair_id` | string | Sync pair identifier |
 | `status` | string | New status description |
 
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "status_changed",
+  "params": {
+    "pair_id": "pair_0",
+    "status": "syncing"
+  }
+}
+```
+
 ### `error`
 
 Sent when an error occurs.
@@ -421,6 +795,17 @@ Sent when an error occurs.
 |---|---|---|
 | `message` | string | Error description |
 | `pair_id` | string\|null | Pair ID if error is pair-specific |
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "error",
+  "params": {
+    "message": "Drive API rate limit exceeded",
+    "pair_id": "pair_0"
+  }
+}
+```
 
 ---
 
@@ -432,21 +817,21 @@ The Tauri React frontend calls these commands via `invoke()`. The Rust backend p
 |---|---|---|---|
 | `get_status` | — | `DaemonStatus` | Get daemon connection and sync status |
 | `get_sync_pairs` | — | `SyncPair[]` | List configured sync pairs |
-| `add_sync_pair` | `localPath`, `remoteFolderId`, `ignoreHidden?` | `SyncPair` | Add a new sync pair |
-| `remove_sync_pair` | `pairId` | — | Remove a sync pair |
-| `set_conflict_strategy` | `strategy` | — | Set conflict resolution strategy |
-| `resolve_conflict` | `conflictId`, `resolution` | — | Resolve a specific conflict |
-| `force_sync` | `pairId?` | — | Trigger immediate sync |
-| `pause_sync` | `pairId?` | — | Pause syncing |
-| `resume_sync` | `pairId?` | — | Resume syncing |
-| `get_activity_log` | `limit`, `offset` | `LogEntry[]` | Fetch activity log entries |
+| `add_sync_pair` | `localPath: string`, `remoteFolderId: string`, `ignoreHidden?: boolean` | `SyncPair` | Add a new sync pair |
+| `remove_sync_pair` | `pairId: string` | — | Remove a sync pair |
+| `set_conflict_strategy` | `strategy: string` | — | Set conflict resolution strategy |
+| `resolve_conflict` | `conflictId: string`, `resolution: ConflictResolution` | — | Resolve a specific conflict |
+| `force_sync` | `pairId?: string` | — | Trigger immediate sync |
+| `pause_sync` | `pairId?: string` | — | Pause syncing |
+| `resume_sync` | `pairId?: string` | — | Resume syncing |
+| `get_activity_log` | `limit: number`, `offset: number` | `LogEntry[]` | Fetch activity log entries |
 | `get_conflicts` | — | `ConflictRecord[]` | Get unresolved conflicts |
 | `start_auth` | — | `unknown` | Start OAuth flow |
 | `logout` | — | — | Clear credentials |
 | `connect_daemon` | — | — | Reconnect to daemon socket |
-| `set_sync_mode` | `pairId`, `syncMode` | — | Change sync direction for a pair |
-| `set_ignore_hidden` | `pairId`, `ignoreHidden` | — | Toggle hidden file filtering |
-| `list_remote_folders` | `parentId` | `{folders, parent_id, error?}` | Browse remote Drive folders |
+| `set_sync_mode` | `pairId: string`, `syncMode: string` | — | Change sync direction for a pair |
+| `set_ignore_hidden` | `pairId: string`, `ignoreHidden: boolean` | — | Toggle hidden file filtering for a pair |
+| `list_remote_folders` | `parentId: string` | `{folders, parent_id, error?}` | Browse remote Drive folders |
 
 ### TypeScript Types
 
@@ -496,7 +881,7 @@ interface LogEntry {
 
 ### Tauri Events (Daemon → Frontend)
 
-The Rust backend forwards daemon notifications as Tauri events:
+The Rust backend forwards daemon notifications as Tauri events. The frontend listens via `@tauri-apps/api/event`:
 
 | Event Name | Payload | Triggered By |
 |---|---|---|
@@ -507,7 +892,7 @@ The Rust backend forwards daemon notifications as Tauri events:
 | `daemon:error` | `{message, pair_id?}` | Error occurred |
 | `daemon-connected` | — | Successfully connected to daemon |
 | `daemon-offline` | — | Failed to connect after retries |
-| `tray-action` | `string` | System tray menu item clicked |
+| `tray-action` | `string` | System tray menu item clicked (`"force_sync"`, `"toggle_pause"`) |
 
 ---
 

@@ -1,9 +1,9 @@
 **Cloud Drive Sync**
 
 - [[Home]]
-- [[Installation]]
 - [[Architecture]]
 - [[API Reference|API-Reference]]
+- [[CLI]]
 - [[Daemon]]
 - [[UI]]
 - [[Contributing]]
