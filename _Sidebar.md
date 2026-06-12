@@ -1,9 +1,19 @@
 **Cloud Drive Sync**
 
 - [[Home]]
-- [[Architecture]]
-- [[API Reference|API-Reference]]
+
+**Getting Started**
+- [[Installation]]
+- [[Docker]]
+- [[Quadlet]]
+- [[Provider Setup|Provider-Setup]]
+- [[Configuration]]
+- [[Cross-Cloud Sync|Cross-Cloud-Sync]]
+
+**Reference**
 - [[CLI]]
 - [[Daemon]]
+- [[API Reference|API-Reference]]
+- [[Architecture]]
 - [[UI]]
 - [[Contributing]]

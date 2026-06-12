@@ -1,178 +1,149 @@
 # Installation
 
-## Prerequisites
+Pre-built packages bundle both the **desktop UI** and the **sync daemon** — there is nothing extra to install or configure separately. Just install the package for your platform and you are ready to go.
 
-### Daemon only
+> **Running on a server or NAS?** Skip this page.
+> See [Docker](Docker) for container-based deployment, or [Quadlet](Quadlet) for rootless systemd-managed containers.
+> This page covers the desktop app only.
 
-- **Python 3.12+**
+---
 
-### UI (optional)
+## Quick Install (Linux)
 
-- **Node.js 18+** and **npm**
-- **Rust toolchain** — install via [rustup](https://rustup.rs)
-- **System libraries** for Tauri:
-
-  | Distro | Packages |
-  |--------|----------|
-  | Fedora | `webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel` |
-  | Ubuntu/Debian | `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev` |
-  | Arch | `webkit2gtk-4.1 gtk3 libayatana-appindicator` |
-
-## Manual Installation
-
-### 1. Clone the repository
+An interactive script detects your distro and downloads the right package automatically:
 
 ```bash
-git clone https://github.com/ciberkids/cloud-drive-sync.git
-cd cloud-drive-sync
+curl -fsSL https://raw.githubusercontent.com/ciberkids/cloud-drive-sync/main/install.sh | bash
 ```
 
-### 2. Install the daemon
+The script installs the package, enables the systemd user service, and warns you if `~/.local/bin` is not on your `PATH`. For a manual install, follow the platform-specific steps below.
+
+---
+
+## Linux
+
+### Debian / Ubuntu / Mint (.deb)
 
 ```bash
-cd daemon
+# Download the latest .deb from the releases page
+# https://github.com/ciberkids/cloud-drive-sync/releases/latest
+# Then install it:
+sudo dpkg -i cloud-drive-sync_*.deb
+sudo apt-get install -f          # pulls in any missing dependencies
 
-# Create a virtual environment
-python3 -m venv .venv
-
-# Install the daemon and all its dependencies
-.venv/bin/pip install -e .
-
-# (Optional) Install dev/test dependencies too
-.venv/bin/pip install -e ".[dev]"
-```
-
-Verify the installation:
-
-```bash
-.venv/bin/python -m cloud_drive_sync --help
-```
-
-### 3. Install the UI
-
-```bash
-cd ui
-
-# Install JavaScript dependencies
-npm install
-
-# (Optional) Verify Tauri compiles
-npm run tauri build
-```
-
-The compiled binary will be at `ui/src-tauri/target/release/cloud-drive-sync-ui`.
-
-## Running
-
-### Start the daemon
-
-The daemon must be running before the UI can connect to it.
-
-```bash
-cd daemon
-
-# Foreground (see logs in terminal)
-.venv/bin/python -m cloud_drive_sync --log-level debug start --foreground
-
-# Background (daemonize)
-.venv/bin/python -m cloud_drive_sync start
-
-# Check status
-.venv/bin/python -m cloud_drive_sync status
-
-# Stop
-.venv/bin/python -m cloud_drive_sync stop
-```
-
-On first launch without existing credentials, the daemon starts and waits for authentication. Connect via the UI and click **Sign in with Google** on the Account page.
-
-### Start the UI
-
-In a separate terminal:
-
-```bash
-cd ui
-
-# Development mode (hot-reload)
-npm run tauri dev
-
-# Or run a release build directly
-./src-tauri/target/release/cloud-drive-sync-ui
-```
-
-The UI connects to the daemon via a Unix socket at `$XDG_RUNTIME_DIR/cloud-drive-sync.sock` (typically `/run/user/1000/cloud-drive-sync.sock`).
-
-## Run as a systemd service
-
-To start the daemon automatically on login:
-
-```bash
-# Install the service
-mkdir -p ~/.config/systemd/user
-cp installer/cloud-drive-sync-daemon.service ~/.config/systemd/user/
-systemctl --user daemon-reload
+# Enable the daemon to start automatically on login
 systemctl --user enable --now cloud-drive-sync-daemon
 
-# Check logs
-journalctl --user -u cloud-drive-sync-daemon -f
-
-# Uninstall
-systemctl --user disable --now cloud-drive-sync-daemon
-rm ~/.config/systemd/user/cloud-drive-sync-daemon.service
-systemctl --user daemon-reload
+# Launch the desktop UI
+cloud-drive-sync-ui
 ```
 
-**Note:** The systemd service expects the daemon binary at `~/.local/bin/cloud-drive-sync-daemon`. You can create a symlink:
+> **Tip:** You can also install directly from the command line using the `gh` CLI:
+> ```bash
+> gh release download --repo ciberkids/cloud-drive-sync --pattern '*.deb' --dir /tmp
+> sudo dpkg -i /tmp/cloud-drive-sync_*.deb
+> sudo apt-get install -f
+> ```
+
+---
+
+### Fedora / RHEL / openSUSE (.rpm)
 
 ```bash
-mkdir -p ~/.local/bin
-ln -sf "$(pwd)/daemon/.venv/bin/python -m cloud_drive_sync" ~/.local/bin/cloud-drive-sync-daemon
+# Download the latest .rpm from the releases page
+# https://github.com/ciberkids/cloud-drive-sync/releases/latest
+# Then install it:
+sudo rpm -U cloud-drive-sync-*.x86_64.rpm
+
+# Enable the daemon to start automatically on login
+systemctl --user enable --now cloud-drive-sync-daemon
+
+# Launch the desktop UI
+cloud-drive-sync-ui
 ```
 
-Or create a wrapper script:
+> **Tip:** Using the `gh` CLI:
+> ```bash
+> gh release download --repo ciberkids/cloud-drive-sync --pattern '*.rpm' --dir /tmp
+> sudo rpm -U /tmp/cloud-drive-sync-*.x86_64.rpm
+> ```
+
+---
+
+### AppImage (any distro)
+
+No installation or root access required — download and run directly:
 
 ```bash
-cat > ~/.local/bin/cloud-drive-sync-daemon << 'EOF'
-#!/bin/sh
-exec /path/to/cloud-drive-sync/daemon/.venv/bin/python -m cloud_drive_sync "$@"
-EOF
-chmod +x ~/.local/bin/cloud-drive-sync-daemon
+# Download the latest AppImage
+gh release download --repo ciberkids/cloud-drive-sync --pattern '*.AppImage' --dir ~/bin
+chmod +x ~/bin/Cloud.Drive.Sync_*.AppImage
+
+# Run it
+~/bin/Cloud.Drive.Sync_*.AppImage
 ```
 
-## Configuration
+Or download manually from the [releases page](https://github.com/ciberkids/cloud-drive-sync/releases/latest), make it executable, and double-click it in your file manager.
 
-The daemon reads `~/.config/cloud-drive-sync/config.toml` (created automatically on first run):
+The AppImage includes the daemon and starts it automatically when no running daemon is detected. No `systemctl` setup is needed.
 
-```toml
-[general]
-log_level = "info"
+---
 
-[sync]
-poll_interval = 30
-conflict_strategy = "keep_both"
-max_concurrent_transfers = 4
-debounce_delay = 1.0
-
-[[sync.pairs]]
-local_path = "/home/user/Documents"
-remote_folder_id = "root"
-enabled = true
-sync_mode = "two_way"
-ignore_hidden = true
-```
-
-You can also configure sync pairs through the UI Settings page.
-
-See the [[Daemon]] page for the full configuration reference.
-
-## Testing
+### Flatpak (any distro)
 
 ```bash
-cd daemon
+# Download the Flatpak bundle
+wget https://github.com/ciberkids/cloud-drive-sync/releases/latest/download/cloud-drive-sync.flatpak
 
-# Run all tests
-.venv/bin/pytest -v
+# Install for the current user (no root needed)
+flatpak install --user cloud-drive-sync.flatpak
 
-# Run integration tests only (uses demo mode, no Google credentials)
-.venv/bin/pytest -v -m integration
+# Launch
+flatpak run com.cloud_drive_sync.app
 ```
+
+The Flatpak bundles the daemon as a sidecar binary, so no separate install is needed. The daemon starts automatically when the app launches.
+
+---
+
+## macOS
+
+Download the `.dmg` disk image from the [latest release](https://github.com/ciberkids/cloud-drive-sync/releases/latest):
+
+1. Open the downloaded `.dmg` file.
+2. Drag **Cloud Drive Sync** into your **Applications** folder.
+3. Open it from Launchpad or Spotlight.
+
+The app will ask for permission to manage files in your chosen sync folders on first launch.
+
+> **Homebrew cask** — coming soon:
+> ```bash
+> brew install --cask cloud-drive-sync
+> ```
+
+---
+
+## Windows
+
+Download the installer (`.msi` or `.exe`) from the [latest release](https://github.com/ciberkids/cloud-drive-sync/releases/latest):
+
+1. Run the downloaded installer and follow the prompts.
+2. Cloud Drive Sync will appear in your Start menu and system tray after installation.
+3. The daemon runs as a background process managed by the desktop app.
+
+> **Scoop** — coming soon:
+> ```bash
+> scoop install cloud-drive-sync
+> ```
+
+---
+
+## After Installation
+
+Once installed, open the app and:
+
+1. Go to **Accounts** and sign in to your cloud provider (Google Drive, Dropbox, OneDrive, Nextcloud, or Box).
+2. Go to **Pairs** and add a sync folder pair (local folder ↔ remote folder).
+3. Sync starts automatically. Check the **Status** dashboard to monitor progress.
+
+For CLI usage and advanced configuration, see [CLI](CLI) and [Daemon](Daemon).
