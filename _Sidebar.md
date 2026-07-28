@@ -8,7 +8,7 @@
 - [[Quadlet]]
 - [[Provider Setup|Provider-Setup]]
 - [[Configuration]]
-- [[Cross-Cloud Sync|Cross-Cloud-Sync]]
+- [[Cross Cloud Sync|Cross-Cloud-Sync]]
 
 **Reference**
 - [[CLI]]
