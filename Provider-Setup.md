@@ -277,7 +277,7 @@ The daemon finds the approval automatically. You do not paste anything.
 
 Box needs a free custom app in the Box Developer Console.
 
-> **NOTE:** Box does not support folder renames and folder moves yet. A folder rename or move fails, and the daemon does not change the folder on Box ([issue #71](https://github.com/ciberkids/cloud-drive-sync/issues/71)).
+> **NOTE:** When the daemon deletes a file or a folder on Box, Box moves it to the trash, unless your Box enterprise is set to delete items permanently. Up to v2.7.1, remote deletes on Box did not work ([#97](https://github.com/ciberkids/cloud-drive-sync/issues/97)): a file you deleted locally stayed on Box.
 
 ### Create a Box app
 
