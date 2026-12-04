@@ -82,7 +82,12 @@ To add the account:
 5. The browser shows a page that does not load. Copy the full URL from the address bar.
 6. Paste the URL into the field in the web UI and click **Complete Setup**.
 
-Dropbox and Box use the same form. For these providers, paste the authorization code.
+Dropbox and Box use the same form:
+
+- **Box:** paste the full URL from the address bar, or only the value of `code`.
+- **Dropbox:** Dropbox shows an authorization code on its own page, and the browser does not go to a `localhost` URL. Paste the code.
+
+The daemon gets the code from a pasted URL. If the URL contains `error=` and no `code=`, the provider refused the sign-in, and the UI shows the error. The form stays open after an error. To try again, click the sign-in button again, then paste the new URL or code.
 
 ### Custom OAuth credentials (power users)
 
@@ -143,18 +148,80 @@ To add the account from the command line, type:
 cloud-drive-sync account add --provider nextcloud
 ```
 
-The CLI prompts for:
+The command asks for:
 
 1. **Server URL** — your Nextcloud server address, for example `https://cloud.example.com`
 2. **Username** — your Nextcloud login username
-3. **App password** — the password you generated above (not your usual login password)
+3. **App password** — the password you generated above (not your usual login password). The command does not show the password when you type it.
+
+The command asks, not the daemon. Thus this procedure also works when the daemon runs in the background, as a service or in a container.
+
+To add the account from a script, give the values as options. The command then asks for nothing.
+
+> **CAUTION:** Do not give the password with `--app-password` on a shared machine. Other users can see it in the process list. Use the environment variable `CDS_NEXTCLOUD_APP_PASSWORD`.
+
+Set the variable in the shell where you type the command. The command reads it, not the daemon.
+
+```bash
+export CDS_NEXTCLOUD_APP_PASSWORD='xxxxx-xxxxx-xxxxx-xxxxx-xxxxx'
+cloud-drive-sync account add --provider nextcloud \
+  --server-url https://cloud.example.com --username alice
+```
 
 The daemon identifies the account by the email address in your Nextcloud profile. If the profile has no email address, it uses your display name. To see the identifier, type `cloud-drive-sync account list`. Use this identifier for `--account` in `pair add`.
 
 ### Notes
 
 - Do not add `/remote.php/dav` to the server URL. The daemon adds the WebDAV path itself. The daemon removes a trailing slash.
-- Cloud Drive Sync has no setting to turn off certificate verification. Thus the server must have a certificate that the machine trusts.
+- Cloud Drive Sync has no setting to turn off certificate verification. For a server with a self-signed certificate, or a certificate from your own CA, give the daemon a CA file. Refer to [Self-signed or private-CA server](#self-signed-or-private-ca-server).
+
+### Self-signed or private-CA server
+
+By default, the daemon accepts only a server certificate that the system trusts. For a self-signed certificate, or a certificate from a private CA, give the daemon a CA file for the account. The daemon uses the file for every connection to this account: the file list, uploads, downloads and push notifications.
+
+> **CAUTION:** For this account, the daemon trusts only the certificates in the file. It does not also use the system store. If the server changes to a certificate from a public CA, add the account again without `--ca-bundle`.
+
+To add the account with a CA file:
+
+1. Get the certificate as a PEM file:
+   - For a self-signed certificate, use the server certificate.
+   - For a private CA, use the certificate of the CA.
+
+   The administrator of the server can give you the file.
+
+   > **WARNING:** If you download the certificate from the server over the network, an attacker can send you a false certificate. Compare the SHA-256 fingerprint of the file with the fingerprint on the server before you use the file.
+
+   To save the certificate that the server sends, and show its fingerprint, type:
+
+   ```bash
+   openssl s_client -connect cloud.example.com:443 </dev/null 2>/dev/null \
+     | openssl x509 -outform PEM > ~/nextcloud-ca.pem
+   openssl x509 -in ~/nextcloud-ca.pem -noout -fingerprint -sha256
+   ```
+
+2. Put the file where the daemon can read it. In a container, put the file in a volume that the container mounts, and use the path in the container.
+3. Add the account with `--ca-bundle`:
+
+   ```bash
+   cloud-drive-sync account add --provider nextcloud --ca-bundle ~/nextcloud-ca.pem
+   ```
+
+4. The daemon checks the file before it connects. If the file does not exist or contains no certificate, the command shows an error, and the daemon does not add the account.
+
+The daemon stores the absolute path with the account in `config.toml`:
+
+```toml
+[[accounts]]
+email = "alice@example.com"
+provider = "nextcloud"
+ca_bundle = "/home/alice/nextcloud-ca.pem"
+```
+
+The daemon reads the file when it starts. After you replace the file, restart the daemon.
+
+To stop using the file, add the account again without `--ca-bundle`. Or stop the daemon, remove the `ca_bundle` line from `config.toml`, and start the daemon.
+
+> **NOTE:** The desktop UI and the web UI have no field for the CA file. Use the command. For Docker, type `docker exec -it cloud-drive-sync python -m cloud_drive_sync account add --provider nextcloud --ca-bundle /path/in/container.pem`.
 
 ---
 
@@ -324,8 +391,8 @@ To add the account:
 
 3. The daemon opens your browser. Sign in to Box and click to grant access.
 4. Box sends the browser to your redirect URI. Nothing listens there, so the page does not load.
-5. Copy the value of the `code` parameter from the address bar. Copy only the value, not the full URL.
-6. Paste the code at the prompt and press Enter.
+5. Copy the full URL from the address bar. You can also copy only the value of the `code` parameter.
+6. Paste the URL or the code at the prompt and press Enter.
 
 ### Headless
 
@@ -339,8 +406,8 @@ To add the account without a browser on the daemon machine:
    ```
 
 3. The command shows an authorization URL. Open the URL in any browser and sign in to Box.
-4. Copy the value of the `code` parameter from the address bar.
-5. Paste the code at the prompt and press Enter.
+4. Copy the full URL from the address bar, or only the value of the `code` parameter.
+5. Paste the URL or the code at the prompt and press Enter.
 
 ---
 
