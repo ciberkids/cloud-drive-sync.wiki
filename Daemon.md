@@ -549,8 +549,9 @@ Treat a reachable port as equivalent to filesystem access to everything the daem
 |--------|------|-------------|
 | GET | `/api/accounts` | List all accounts |
 | POST | `/api/accounts` | Add a new account (OAuth or Nextcloud credentials) |
-| POST | `/api/accounts/auth-code` | Exchange OAuth authorization code |
-| GET | `/api/accounts/oauth-callback` | OAuth redirect callback handler |
+| POST | `/api/accounts/auth-code` | Exchange OAuth authorization code. Body `{state, code}`: `state` is the value that `POST /api/accounts` returned |
+| GET | `/api/accounts/oauth-callback` | OAuth redirect callback handler. Refuses a request whose `state` is not the state of a waiting sign-in |
+| GET | `/api/accounts/auth-status?state=S` | How a OneDrive device-code sign-in goes: `pending`, `ok`, `error` or `cancelled` |
 | DELETE | `/api/accounts/{email}` | Remove an account |
 | PUT | `/api/accounts/{email}/max-transfers` | Set per-account max concurrent transfers |
 
@@ -635,22 +636,13 @@ curl -b jar http://localhost:8080/api/status
 
 ### Adding accounts via Web UI
 
-When you click **Add Account** in the web UI, the daemon runs the headless auth flow in the background. Since the auth prompts appear in the daemon's stdout (not in the browser), follow these steps:
+The web UI shows each sign-in step on the **Accounts** page. You do not need the daemon's log.
 
-1. Click **Add Account** in the web UI — the button shows "Authenticating..."
-2. In another terminal, check the daemon logs for the authorization URL:
-   ```bash
-   # Docker
-   docker logs -f cloud-drive-sync
+- **Google Drive, Dropbox, Box:** the page shows a sign-in link. Open it, allow access, then paste the redirect URL or the code into the page.
+- **OneDrive:** the page shows a link and a code. Open the link on any device and type the code. The page shows the account when you approve. Refer to [Provider Setup](Provider-Setup#onedrive-azure-ad).
+- **Nextcloud:** type the server URL, the username and an app password.
 
-   # Docker Compose
-   docker compose logs -f daemon
-
-   # Local
-   # The URL prints directly in the terminal running the daemon
-   ```
-3. Open the authorization URL in your browser and complete sign-in
-4. The web UI updates automatically when auth completes
+> **CAUTION:** If the daemon runs in a terminal (`start --foreground`), Google Drive, Dropbox and Box ask for the code in that terminal, not in the page. The page then waits. To get the two-step flow in the page, start the daemon without `--foreground`, as a service, or in Docker without `-it`. These have no terminal.
 
 ### Example curl commands
 
@@ -661,10 +653,15 @@ curl http://localhost:8080/api/status
 # List accounts
 curl http://localhost:8080/api/accounts
 
-# Add account (headless)
+# Add account (headless). The answer has auth_url and state
 curl -X POST http://localhost:8080/api/accounts \
   -H "Content-Type: application/json" \
   -d '{"provider": "gdrive", "headless": true}'
+
+# Finish it: open auth_url, then send the redirect URL (or the code) with that state
+curl -X POST http://localhost:8080/api/accounts/auth-code \
+  -H "Content-Type: application/json" \
+  -d '{"state": "<state from the answer>", "code": "http://localhost/?state=...&code=..."}'
 
 # Add a Nextcloud account. ca_bundle is optional: a PEM file on the daemon's
 # machine, for a self-signed server (see Provider-Setup)
